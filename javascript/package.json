@@ -11,6 +11,8 @@
   },
   "homepage": "https://github.com/dottape/account-kit/tree/main/javascript#readme",
   "type": "module",
+  "main": "./dist/account.js",
+  "module": "./dist/account.js",
   "types": "./dist/account.d.ts",
   "exports": {
     ".": {
