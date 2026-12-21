@@ -55,7 +55,9 @@ jobs:
         if: matrix.module == 'kotlin'
         with:
           gradle-version: '9.1.0'
-          cache-disabled: true
+          # Restore dependencies only. CodeQL needs to observe fresh compilation.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' || github.event_name == 'pull_request' }}
+          gradle-home-cache-includes: caches/modules-2
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         if: matrix.module == 'javascript'
         with:
