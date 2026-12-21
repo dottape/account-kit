@@ -57,7 +57,9 @@ class AccountKit(
         val names = uri.queryParameterNames
         require(names == setOf("state", "code") || names == setOf("state", "code", "iss"))
         require(uri.encodedQuery?.count { it == '&' } == names.size - 1)
-        if ("iss" in names) require(uri.getQueryParameters("iss").single() == issuer)
+        if (resource == "https://api.dottape.dev/v1/me" || "iss" in names) {
+            require(uri.getQueryParameters("iss").single() == issuer)
+        }
         val code = uri.getQueryParameters("code").single()
         require(code.isNotBlank() && code.length <= 2048)
         return mapOf("client_id" to clientId, "resource" to resource, "redirect_uri" to redirect, "code" to code,

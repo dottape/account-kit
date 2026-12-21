@@ -62,6 +62,7 @@ public struct DotTapeLogin: Sendable {
         guard url.absoluteString.hasPrefix(redirect + "?"),
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false), parts.fragment == nil,
               let items = parts.queryItems,
+              resource != "https://api.dottape.dev/v1/me" || items.contains(where: { $0.name == "iss" }),
               items.count == (items.contains(where: { $0.name == "iss" }) ? 3 : 2),
               items.allSatisfy({ $0.name != "iss" || $0.value == issuer.absoluteString }),
               items.first(where: { $0.name == "state" })?.value == state else { throw Failure.callback }

@@ -11,6 +11,20 @@ Choose one implementation. Each directory includes an offline check that uses pl
 | [JavaScript and TypeScript](javascript/README.md) | TypeScript source for environments with Web Crypto | Run `node --test javascript/test.mjs` with Node.js 24 |
 | [Qt](qt/README.md) | C++17 header for Qt Core 6.8 or later | Build the offline example and run CTest |
 
+## Sign in with a registered app
+
+Use the client ID and exact callback registered in [DotTape Developers](https://developers.dottape.dev/apps/). The client ID selects the environment. Both sandbox and production use the same endpoints.
+
+| Setting | Value |
+| --- | --- |
+| Issuer and required callback `iss` | `https://auth.dottape.dev` |
+| Authorization URL | `https://auth.dottape.dev/oauth/authorize` |
+| Token URL | `https://auth.dottape.dev/oauth/token` |
+| Scope | `profile` |
+| Token request resource and profile URL | `https://api.dottape.dev/v1/me` |
+
+Use an HTTPS callback for the browser. Native clients can also use a reverse-domain callback such as `com.example.reader://oauth/callback`. Replace the placeholder with a domain you control. Choose a callback without query parameters or fragments for these helpers. The examples generate 43-character states and S256 proofs. Send the resulting access token as a Bearer token only to the intended profile endpoint.
+
 ## Integrate a client
 
 1. Register your own client ID, exact redirect URI, scopes and API resource with the issuer. The placeholder values in the examples cannot sign in to a real account. Keep trusted configuration separate from redirect parameters.

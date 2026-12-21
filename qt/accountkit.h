@@ -53,7 +53,9 @@ public:
             if (fields.contains(pair.first)) return {};
             fields.insert(pair.first, pair.second);
         }
-        if (fields.value("state") != state || fields.value("iss", issuer()) != issuer()) return {};
+        const bool requireIssuer = resource == QStringLiteral("https://api.dottape.dev/v1/me");
+        if (fields.value("state") != state || (requireIssuer && !fields.contains("iss"))
+            || fields.value("iss", issuer()) != issuer()) return {};
         fields.remove("iss");
         if (fields.size() != 2) return {};
         if (fields.value("error") == "access_denied") {

@@ -12,14 +12,13 @@ import java.util.concurrent.atomic.AtomicReference
 class Login {
     private val client = AccountKit(
         clientId = "example-reader",
-        redirect = "org.example.reader://oauth/callback",
+        redirect = "com.example.reader://oauth/callback",
         scope = "profile",
-        resource = "https://api.example.org",
+        resource = "https://api.dottape.dev/v1/me",
     )
     private val pending = AtomicReference<AccountKit.Attempt>()
 
-    fun begin(signup: Boolean = false): Uri =
-        client.begin(signup = signup, store = pending::set)
+    fun begin(): Uri = client.begin(store = pending::set)
 
     fun finish(callback: Uri): Map<String, String> {
         val attempt = checkNotNull(pending.get())
@@ -34,7 +33,7 @@ class Login {
 
 Keep one `Login` instance in memory across the browser round trip. Open the URI returned by `begin()` in the system browser. Pass the original callback URI to `finish()`. A matching state invokes the consume closure before the remaining fields are checked. Abort if validation or atomic deletion throws. Clear the attempt on cancellation or timeout. After process death, restart sign-in.
 
-The default issuer is `https://auth.dottape.dev`. Form-encode the returned map exactly once and POST it to `/oauth/token` on that issuer. See the [integration notes](../README.md) for the host's responsibilities.
+The default issuer is `https://auth.dottape.dev`. A profile callback for `https://api.dottape.dev/v1/me` must include that exact `iss`. Use the [registered client ID](https://developers.dottape.dev/apps/) for the desired environment. Form-encode the returned map exactly once and POST it to `/oauth/token` on that issuer. See the [integration notes](../README.md) for the host's responsibilities.
 
 ## Offline instrumentation check
 

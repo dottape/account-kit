@@ -6,7 +6,7 @@
 npm install @dottape/account-kit
 ```
 
-Register an exact HTTPS callback for your own client. Supply an HTTPS issuer origin without a trailing slash. This implementation requires the issuer to include a matching `iss` parameter in the callback.
+Register an exact HTTPS callback in [DotTape Developers](https://developers.dottape.dev/apps/). Replace the example client ID and callback below. The client ID selects sandbox or production. Supply an HTTPS issuer origin without a trailing slash. This implementation requires the issuer to include a matching `iss` parameter in the callback.
 
 ```ts
 import { begin, finish, tokenBody } from '@dottape/account-kit';
@@ -22,8 +22,8 @@ const client = {
 export function loginSession() {
   let attempt: Awaited<ReturnType<typeof begin>>['pending'] | undefined;
   return {
-    async start(signup = false) {
-      const { url, pending } = await begin(client, signup);
+    async start() {
+      const { url, pending } = await begin(client);
       attempt = pending;
       return url;
     },
@@ -33,7 +33,7 @@ export function loginSession() {
       if (!saved) throw new Error('No pending login');
       const grant = finish(client, saved, callback);
       if (!grant) return null;
-      return tokenBody(client, grant, 'https://api.example.org');
+      return tokenBody(client, grant, 'https://api.dottape.dev/v1/me');
     },
     cancel() { attempt = undefined; },
   };
