@@ -25,6 +25,9 @@ def select(base, head):
     for path in os.fsdecode(diff.stdout).split("\0"):
         if not path or path.endswith(".md") or path == "LICENSE":
             continue
+        if path in {".github/npm-release.mjs", ".github/workflows/publish-npm.yml"}:
+            changed.add("javascript")
+            continue
         module = path.split("/", 1)[0]
         if module not in modules:
             return set(modules)
