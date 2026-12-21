@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.21)
+project(AccountKitExample LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core)
+add_executable(account-example example.cpp)
+target_link_libraries(account-example PRIVATE Qt6::Core)
+enable_testing()
+add_test(NAME pkce COMMAND account-example)
