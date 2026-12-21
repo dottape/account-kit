@@ -1,11 +1,15 @@
 # DotTape Account Kit for JavaScript and TypeScript
 
-Use [account.ts](account.ts) in an environment with Web Crypto, URL, URLSearchParams, TextEncoder and btoa. Node.js 24 runs the TypeScript directly. For browser JavaScript, transpile the module to ES2022 with your existing TypeScript toolchain and import the emitted JavaScript.
+[Unstream](https://unstream.app/) developed and maintains this package for [DotTape](https://dottape.dev/). It provides an ES2022 module and TypeScript declarations with no runtime dependencies. Your environment must support Web Crypto, URL, URLSearchParams, TextEncoder and btoa.
+
+```sh
+npm install @dottape/account-kit
+```
 
 Register an exact HTTPS callback for your own client. Supply an HTTPS issuer origin without a trailing slash. This implementation requires the issuer to include a matching `iss` parameter in the callback.
 
 ```ts
-import { begin, finish, tokenBody } from './account.ts';
+import { begin, finish, tokenBody } from '@dottape/account-kit';
 
 const client = {
   issuer: 'https://auth.dottape.dev',
@@ -38,8 +42,10 @@ export function loginSession() {
 
 Open the URL from `start()` in the browser. The in-memory example suits a process that stays alive during the redirect. For a full-page navigation, use a short-lived session store with atomic retrieval and deletion. Never share a global attempt across people.
 
-Call `complete()` with the full callback URL. A refusal returns `null`. Invalid parameters throw. On success, use the returned URLSearchParams as the form body for a POST to `/oauth/token` at the trusted issuer, with redirects disabled. The optional third argument to `tokenBody` is the resource approved for your client. See the [integration notes](../README.md) before exchanging a real code.
+Call `complete()` with the full callback URL. A refusal returns `null`. Invalid parameters throw. On success, use the returned URLSearchParams as the form body for a POST to `/oauth/token` at the trusted issuer, with redirects disabled. The optional third argument to `tokenBody` is the resource approved for your client. See the [integration notes](https://github.com/dottape/account-kit#integrate-a-client) before exchanging a real code.
 
-## Test
+## Build and test from source
 
-Run `node --test test.mjs` from this directory. The test constructs a synthetic callback and checks request fields, PKCE, rejection cases and cancellation offline.
+In the repository's `javascript/` directory, run `npm test` with Node.js 24. The offline test constructs a synthetic callback and checks request fields, PKCE, rejection cases and cancellation. Node.js 24 can also import the original `account.ts` directly.
+
+With the TypeScript compiler on your PATH (tested with TypeScript 6.0.3), run `npm pack` to test the source, compile JavaScript and declarations, and include the repository's Apache 2.0 license in the tarball.
