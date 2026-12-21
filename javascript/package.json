@@ -1,0 +1,36 @@
+{
+  "name": "@dottape/account-kit",
+  "version": "0.1.0",
+  "description": "Sign in or register with a .tape account using the OAuth authorization code flow with PKCE.",
+  "license": "Apache-2.0",
+  "author": "Unstream (https://unstream.app/)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dottape/account-kit.git",
+    "directory": "javascript"
+  },
+  "homepage": "https://github.com/dottape/account-kit/tree/main/javascript#readme",
+  "type": "module",
+  "types": "./dist/account.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/account.d.ts",
+      "import": "./dist/account.js"
+    }
+  },
+  "files": [
+    "dist/account.js",
+    "dist/account.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test.mjs",
+    "build": "tsc account.ts --strict --target ES2022 --module ES2022 --declaration --outDir dist --noEmitOnError",
+    "prepack": "npm test && npm run build && node -e \"require('node:fs').copyFileSync('../LICENSE', 'LICENSE')\""
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}
