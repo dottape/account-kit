@@ -76,7 +76,7 @@ jobs:
         run: node --test javascript/test.mjs
       - name: Run Swift tests
         if: matrix.module == 'swift'
-        run: swift test --package-path swift --arch arm64
+        run: swift test --package-path swift
       - name: Build Qt example and run tests
         if: matrix.module == 'qt'
         run: |
