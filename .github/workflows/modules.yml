@@ -1,0 +1,106 @@
+name: Module checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '38 4 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      modules: ${{ steps.select.outputs.modules }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 .github/select-modules.py >> "$GITHUB_OUTPUT"
+
+  check:
+    needs: changes
+    if: needs.changes.outputs.modules != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.changes.outputs.modules) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        if: matrix.module == 'kotlin'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+        if: matrix.module == 'kotlin'
+        with:
+          gradle-version: '9.1.0'
+          cache-disabled: true
+      - name: Prepare offline Android example
+        if: matrix.module == 'kotlin'
+        working-directory: kotlin/ci
+        run: |
+          mkdir -p src/main/java src/androidTest/java
+          cp ../AccountKit.kt src/main/java/
+          cp ../AccountCheck.kt src/androidTest/java/
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        if: matrix.module == 'javascript'
+        with:
+          node-version: '24'
+      - name: Locate Qt Core
+        if: matrix.module == 'qt'
+        run: brew list --versions qtbase || brew install qtbase
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.module == 'javascript' && 'none' || 'manual' }}
+      - name: Compile Android library and instrumentation tests, run lint
+        if: matrix.module == 'kotlin'
+        working-directory: kotlin/ci
+        run: gradle --no-daemon --no-build-cache assembleRelease assembleDebugAndroidTest lintDebug
+      - name: Run JavaScript tests
+        if: matrix.module == 'javascript'
+        run: node --test javascript/test.mjs
+      - name: Run Swift tests
+        if: matrix.module == 'swift'
+        run: swift test --package-path swift
+      - name: Build Qt example and run tests
+        if: matrix.module == 'qt'
+        run: |
+          cmake -S qt -B build -DCMAKE_PREFIX_PATH="$(brew --prefix qtbase)"
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          category: /language:${{ matrix.language }}
+          output: ${{ runner.temp }}/sarif
+          upload: ${{ vars.DOTTAPE_CODEQL_ADVANCED == 'true' && 'always' || 'never' }}
+      - name: Check local CodeQL results
+        run: |
+          jq -es '
+            [.[].runs[]] as $runs |
+            ($runs | length > 0) and
+            all($runs[]; (.tool.driver.name == "CodeQL") and
+              (.results | type == "array" and length == 0) and
+              all(.invocations[]?; .executionSuccessful != false))
+          ' "$RUNNER_TEMP"/sarif/*.sarif
