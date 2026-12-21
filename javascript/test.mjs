@@ -23,3 +23,21 @@ test('browser code flow binds a fresh proof and an exact callback', async () => 
   callback.searchParams.set('error','access_denied');
   assert.equal(finish(client,pending,callback),null);
 });
+
+test('registered profile uses the account issuer and a separate API resource', async () => {
+  const app = { ...client, issuer: 'https://auth.dottape.dev' };
+  const { url, pending } = await begin(app);
+  assert.equal(url.origin + url.pathname, app.issuer + '/oauth/authorize');
+  assert.equal(url.searchParams.get('scope'), 'profile');
+  assert.equal(url.searchParams.get('code_challenge_method'), 'S256');
+  assert.match(pending.state, /^[A-Za-z0-9_-]{43}$/);
+  const callback = new URL(app.redirectUri);
+  callback.search = new URLSearchParams({ state: pending.state, code: 'sample' });
+  assert.throws(() => finish(app, pending, callback));
+  callback.searchParams.set('iss', 'https://api.dottape.dev');
+  assert.throws(() => finish(app, pending, callback));
+  callback.searchParams.set('iss', app.issuer);
+  const fields = tokenBody(app, finish(app, pending, callback), 'https://api.dottape.dev/v1/me');
+  assert.equal(fields.get('resource'), 'https://api.dottape.dev/v1/me');
+  assert.equal(fields.get('redirect_uri'), app.redirectUri);
+});

@@ -30,3 +30,21 @@ private func login(signup: Bool = false) throws -> DotTapeLogin {
     let denied = first.redirect + "?state=" + first.state + "&error=access_denied"
     #expect(throws: DotTapeLogin.Failure.cancelled) { try first.exchange(URL(string: denied)!) }
 }
+
+@Test func registeredProfileRequiresTheExactIssuer() throws {
+    let issuer = "https://auth.dottape.dev"
+    let login = try DotTapeLogin(issuer: URL(string: issuer)!, clientID: "reader",
+                                 redirect: "com.example.reader://oauth/callback",
+                                 resource: "https://api.dottape.dev/v1/me", scopes: ["profile"])
+    #expect(login.authorizationURL.absoluteString.hasPrefix(issuer + "/oauth/authorize?"))
+    #expect(login.state.count == 43)
+    #expect(login.authorizationURL.absoluteString.contains("scope=profile"))
+    #expect(login.authorizationURL.absoluteString.contains("code_challenge_method=S256"))
+    let callback = login.redirect + "?state=" + login.state + "&code=sample"
+    for suffix in ["", "&iss=https://another.example", "&iss=" + issuer + "/"] {
+        #expect(throws: DotTapeLogin.Failure.callback) { try login.exchange(URL(string: callback + suffix)!) }
+    }
+    let fields = try login.exchange(URL(string: callback + "&iss=https%3A%2F%2Fauth.dottape.dev")!)
+    #expect(fields["resource"] == login.resource)
+    #expect(fields["redirect_uri"] == login.redirect)
+}

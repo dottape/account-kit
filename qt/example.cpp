@@ -17,5 +17,20 @@ int main() {
     const auto challenge = QCryptographicHash::hash(verifier, QCryptographicHash::Sha256)
         .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
     if (verifier.size() != 43 || query.queryItemValue("code_challenge").toUtf8() != challenge) return 4;
+    const QString appCallback = "com.example.reader://oauth/callback";
+    const QString profile = "https://api.dottape.dev/v1/me";
+    DotTape::Login app("reader", appCallback, "profile", profile);
+    const auto request = app.authorizationUrl();
+    const QUrlQuery params(request);
+    if (!request.toString().startsWith("https://auth.dottape.dev/oauth/authorize?")
+        || params.queryItemValue("scope") != "profile" || params.queryItemValue("state").size() != 43
+        || params.queryItemValue("code_challenge_method") != "S256") return 5;
+    const auto reply = appCallback.toUtf8() + "?state=" + params.queryItemValue("state").toUtf8() + "&code=sample";
+    if (app.exchange(reply) || app.exchange(reply + "&iss=https://another.example")) return 6;
+    const auto body = app.exchange(reply + "&iss=https%3A%2F%2Fauth.dottape.dev");
+    if (!body) return 7;
+    const QUrlQuery token(QString::fromLatin1(*body));
+    if (token.queryItemValue("resource", QUrl::FullyDecoded) != profile
+        || token.queryItemValue("redirect_uri", QUrl::FullyDecoded) != appCallback) return 8;
     return 0;
 }
