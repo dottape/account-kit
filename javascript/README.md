@@ -44,6 +44,31 @@ Open the URL from `start()` in the browser. The in-memory example suits a proces
 
 Call `complete()` with the full callback URL. A refusal returns `null`. Invalid parameters throw. On success, use the returned URLSearchParams as the form body for a POST to `/oauth/token` at the trusted issuer, with redirects disabled. The optional third argument to `tokenBody` is the resource approved for your client. See the [integration notes](https://github.com/dottape/account-kit#integrate-a-client) before exchanging a real code.
 
+## Read a selected organization
+
+Use the scope helper before calling `begin`. This example requests each selected organization's name and the person's role. Use `'list'` for names and IDs alone or `'members'` to request the roster as well.
+
+```ts
+import { profileScope, parseProfile } from '@dottape/account-kit';
+
+const scope = profileScope({ organizations: 'role' });
+const organizationClient = { ...client, scope };
+
+async function readProfile(token: { access_token: string; scope: string }) {
+  const response = await fetch('https://api.dottape.dev/v1/me', {
+    headers: { Authorization: 'Bearer ' + token.access_token },
+    redirect: 'error',
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error('Profile unavailable');
+  return parseProfile(await response.json(), token.scope, organizationClient.scope);
+}
+```
+
+Use the verified token from that request. The parser throws if the granted scopes exceed the request or the profile contains unauthorized organization fields. A narrower grant can omit `organizations`, `role` or `members`. Keep personal mode available when the user declines organization access.
+
+For a voluntary public identity disclosure, request `profileScope({ organizations: 'list', publicProfile: true })`. The extra `organization-profiles:read` scope works with any organization access level and defaults to off. If `org.publicProfile` is present, use the exported `organizationProfileURL(org.publicProfile.username)` to build its link. A public handle is recognizable across apps. Neither it nor `verified` authorizes an action.
+
 ## Build and test from source
 
 In the repository's `javascript/` directory, run `npm test` with Node.js 24. The offline test constructs a synthetic callback and checks request fields, PKCE, rejection cases and cancellation. Node.js 24 can also import the original `account.ts` directly.

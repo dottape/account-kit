@@ -65,3 +65,149 @@ export function tokenBody(client: Client, grant: { code: string; verifier: strin
   if (resource) fields.set("resource", resource);
   return fields;
 }
+
+export type OrganizationRole = "owner" | "admin" | "member";
+
+export interface Member {
+  id: string;
+  role: OrganizationRole;
+}
+
+const organizationTypes = ["publisher", "label", "band", "radio", "collective", "record_store", "festival",
+  "recording_studio", "artist", "creator", "developer", "other"] as const;
+export type OrganizationType = typeof organizationTypes[number];
+
+export interface PublicOrganizationProfile {
+  username: string;
+  types: OrganizationType[];
+  verified: boolean;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  role?: OrganizationRole;
+  members?: Member[];
+  publicProfile?: PublicOrganizationProfile;
+}
+
+export interface Profile {
+  subject: string;
+  alias?: string;
+  organizations?: Organization[];
+}
+
+const organizationScopes = ["organizations:read", "memberships:read", "members:read"];
+
+/** Build a /v1/me scope string including the required lower permission levels. */
+export function profileScope(options: {
+  alias?: boolean;
+  organizations?: "list" | "role" | "members";
+  publicProfile?: boolean;
+} = {}) {
+  const fields = ["profile"];
+  if (options.alias !== undefined && typeof options.alias !== "boolean") throw new TypeError("Invalid alias access");
+  if (options.alias) fields.push("alias");
+  if (options.organizations !== undefined) {
+    const level = ["list", "role", "members"].indexOf(options.organizations);
+    if (level < 0) throw new TypeError("Invalid organization access");
+    fields.push(...organizationScopes.slice(0, level + 1));
+  }
+  if (options.publicProfile !== undefined && typeof options.publicProfile !== "boolean")
+    throw new TypeError("Invalid public profile access");
+  if (options.publicProfile) {
+    if (!options.organizations) throw new TypeError("Public profiles require organization access");
+    fields.push("organization-profiles:read");
+  }
+  return fields.join(" ");
+}
+
+function profilePermissions(scope: string) {
+  const fields = scope.split(" ");
+  const permissions = new Set(fields);
+  const depth = organizationScopes.filter(key => permissions.has(key)).length;
+  const expected = ["profile", ...organizationScopes.slice(0, depth)];
+  if (permissions.has("alias")) expected.push("alias");
+  if (depth && permissions.has("organization-profiles:read")) expected.push("organization-profiles:read");
+  if (fields.length !== expected.length || expected.some(key => !permissions.has(key)))
+    throw new TypeError("Invalid profile permissions");
+  return permissions;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("Invalid profile");
+  return value as Record<string, unknown>;
+}
+
+function field(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) throw new TypeError("Missing profile field");
+  return value;
+}
+
+function role(value: unknown): OrganizationRole {
+  if (value !== "owner" && value !== "admin" && value !== "member") throw new TypeError("Invalid role");
+  return value;
+}
+
+/** A public link can identify an organization across apps. It grants no permissions. */
+export function organizationProfileURL(username: string): string {
+  if (typeof username !== "string" || !/^[a-z][a-z0-9_]{2,23}$/.test(username))
+    throw new TypeError("Invalid organization username");
+  return "https://dottape.dev/@" + username + "/";
+}
+
+function publicOrganizationProfile(value: unknown): PublicOrganizationProfile {
+  const input = record(value);
+  const username = field(input.username);
+  organizationProfileURL(username);
+  if (Object.keys(input).length !== 3 || !["username", "types", "verified"].every(key => Object.hasOwn(input, key)) ||
+      typeof input.verified !== "boolean" || !Array.isArray(input.types) || !input.types.length ||
+      new Set(input.types).size !== input.types.length ||
+      !input.types.every((type): type is OrganizationType => organizationTypes.includes(type)))
+    throw new TypeError("Invalid public organization profile");
+  return { username, types: [...input.types], verified: input.verified };
+}
+
+function entries<T>(value: unknown, read: (item: Record<string, unknown>, id: string) => T): T[] {
+  if (!Array.isArray(value)) throw new TypeError("Invalid profile list");
+  const ids = new Set<string>();
+  return value.map(entry => {
+    const item = record(entry);
+    const id = field(item.id);
+    if (ids.has(id)) throw new TypeError("Duplicate profile ID");
+    ids.add(id);
+    return read(item, id);
+  });
+}
+
+/** Read the verified /v1/me response using the token's actual grant and original request. */
+export function parseProfile(value: unknown, grantedScope: string, requestedScope: string): Profile {
+  const allowed = profilePermissions(requestedScope);
+  const granted = profilePermissions(grantedScope);
+  for (const key of granted) if (!allowed.has(key)) throw new TypeError("Unexpected permission");
+  const input = record(value);
+  const profile: Profile = { subject: field(input.subject) };
+  if (granted.has("alias") !== Object.hasOwn(input, "alias") ||
+      granted.has("organizations:read") !== Object.hasOwn(input, "organizations"))
+    throw new TypeError("Profile does not match granted permissions");
+  if (granted.has("alias")) profile.alias = field(input.alias);
+  if (granted.has("organizations:read")) {
+    profile.organizations = entries(input.organizations, (item, id) => {
+      const org: Organization = { id, name: field(item.name) };
+      if (Object.hasOwn(item, "publicProfile")) {
+        if (!granted.has("organization-profiles:read")) throw new TypeError("Unexpected public profile");
+        org.publicProfile = publicOrganizationProfile(item.publicProfile);
+      }
+      if (granted.has("memberships:read") !== Object.hasOwn(item, "role"))
+        throw new TypeError("Unexpected membership access");
+      if (granted.has("memberships:read")) org.role = role(item.role);
+      if (Object.hasOwn(item, "members")) {
+        if (!granted.has("members:read") || (org.role !== "owner" && org.role !== "admin"))
+          throw new TypeError("Unexpected roster access");
+        org.members = entries(item.members, (member, id) => ({ id, role: role(member.role) }));
+      }
+      return org;
+    });
+  }
+  return profile;
+}

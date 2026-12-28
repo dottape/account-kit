@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.net.Uri
 import android.os.Bundle
+import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicReference
@@ -20,6 +21,8 @@ class AccountCheck : Instrumentation() {
         try {
             checkLogin()
             checkProfile()
+            checkOrganizations()
+            checkPublicProfile()
             finish(Activity.RESULT_OK, Bundle().apply { putString("result", "PASS") })
         } catch (_: Exception) {
             finish(Activity.RESULT_CANCELED, Bundle().apply { putString("result", "FAIL") })
@@ -71,5 +74,48 @@ class AccountCheck : Instrumentation() {
         check(runCatching { exchange(response.build().buildUpon().appendQueryParameter("iss", "https://another.example").build()) }.isFailure)
         val fields = exchange(response.appendQueryParameter("iss", client.issuer).build())
         check(fields["resource"] == client.resource && fields["redirect_uri"] == client.redirect)
+    }
+
+    private fun checkOrganizations() {
+        val scope = DotTapeProfile.scope(organizations = DotTapeProfile.Access.MEMBERS)
+        check(scope == "profile organizations:read memberships:read members:read")
+        check(DotTapeProfile.scope() == "profile")
+        val item = """{"id":"one","name":"Fanzine","role":"admin","members":[{"id":"a","role":"member"}]}"""
+        val response = """{"subject":"reader","organizations":[$item]}"""
+        fun read(body: String, granted: String = scope) = DotTapeProfile.parse(JSONObject(body), granted, scope)
+        check(read(response).organizations?.single()?.members?.single()?.role == DotTapeProfile.Role.MEMBER)
+        check(read("""{"subject":"reader"}""", "profile").organizations == null)
+        check(read("""{"subject":"reader","organizations":[]}""", "profile organizations:read").organizations?.isEmpty() == true)
+        for (invalid in listOf("profile", "profile members:read", "profile organizations:read memberships:read", "profile write"))
+            check(runCatching { read(response, invalid) }.isFailure)
+        check(runCatching { read(response.replace("admin", "member")) }.isFailure)
+        check(runCatching { read(response.replace("admin", "unknown")) }.isFailure)
+        check(runCatching { read(response.replace(item, "$item,$item")) }.isFailure)
+        check(runCatching { DotTapeProfile.parse(JSONObject(response), scope, "profile") }.isFailure)
+    }
+
+    private fun checkPublicProfile() {
+        val scope = DotTapeProfile.scope(organizations = DotTapeProfile.Access.LIST, publicProfile = true)
+        check(scope == "profile organizations:read organization-profiles:read")
+        check(DotTapeProfile.scope(organizations = DotTapeProfile.Access.MEMBERS, publicProfile = true) ==
+            "profile organizations:read memberships:read members:read organization-profiles:read")
+        val info = """{"username":"side_a","types":["artist","creator"],"verified":false}"""
+        fun read(value: String?, grant: String = scope): DotTapeProfile.Organization {
+            val fields = if (value == null) "" else ""","publicProfile":$value"""
+            val response = JSONObject("""{"subject":"a","organizations":[{"id":"one","name":"Fanzine"$fields}]}""")
+            return checkNotNull(DotTapeProfile.parse(response, grant, scope).organizations).single()
+        }
+        val org = read(info)
+        check(org.role == null && org.members == null)
+        check(org.publicProfile?.url == "https://dottape.dev/@side_a/")
+        check(org.publicProfile?.types == listOf("artist", "creator"))
+        check(read(null).publicProfile == null)
+        check(read(info.replace(""","creator"""", "")).publicProfile?.types == listOf("artist"))
+        for (invalid in listOf("profile organizations:read", "profile organization-profiles:read"))
+            check(runCatching { read(info, invalid) }.isFailure)
+        for (bad in listOf("null", info.replace("side_a", "../"), info.replace("artist", "creator"),
+            info.replace("artist", "unknown"), info.replace("""["artist","creator"]""", "[]"),
+            info.replace("false", "1"), info.replace("false", """false,"role":"owner"""")))
+            check(runCatching { read(bad) }.isFailure)
     }
 }

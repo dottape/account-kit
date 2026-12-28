@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { begin, finish, tokenBody } from './account.ts';
+import { begin, finish, tokenBody, profileScope, parseProfile, organizationProfileURL } from './account.ts';
 
 const client = { issuer:'https://auth.example.org', clientId:'example', scope:'profile',
   redirectUri:'https://reader.example.org/return' };
@@ -40,4 +40,92 @@ test('registered profile uses the account issuer and a separate API resource', a
   const fields = tokenBody(app, finish(app, pending, callback), 'https://api.dottape.dev/v1/me');
   assert.equal(fields.get('resource'), 'https://api.dottape.dev/v1/me');
   assert.equal(fields.get('redirect_uri'), app.redirectUri);
+});
+
+const list = 'profile organizations:read';
+const role = list + ' memberships:read';
+const roster = role + ' members:read';
+const issue = { id: 'opaque', name: 'Fanzine' };
+const editor = { ...issue, role: 'owner' };
+const member = { id: 'app-local', role: 'member' };
+const user = { subject: 'reader' };
+const account = { ...user, organizations: [{ ...editor, members: [member] }] };
+const publicScope = list + ' organization-profiles:read';
+const publication = { username: 'side_a', types: ['publisher', 'collective'], verified: false };
+const disclosed = { ...user, organizations: [{ ...issue, publicProfile: publication }] };
+
+test('public organization profiles are opt-in independently of roles and rosters', async () => {
+  assert.equal(profileScope({ organizations: 'list', publicProfile: true }), publicScope);
+  assert.equal(profileScope({ organizations: 'list', publicProfile: false }), list);
+  assert.equal(profileScope({ organizations: 'members', publicProfile: true }), roster + ' organization-profiles:read');
+  assert.throws(() => profileScope({ publicProfile: true }));
+  assert.throws(() => profileScope({ organizations: 'list', publicProfile: 'true' }));
+  const { url } = await begin({ ...client, scope: publicScope });
+  assert.equal(url.searchParams.get('scope'), publicScope);
+  assert.deepEqual(parseProfile(disclosed, publicScope, publicScope), disclosed);
+  const privateProfile = { ...user, organizations: [issue] };
+  assert.deepEqual(parseProfile(privateProfile, publicScope, publicScope), privateProfile);
+  assert.deepEqual(parseProfile(privateProfile, list, publicScope), privateProfile);
+  assert.equal(organizationProfileURL(publication.username), 'https://dottape.dev/@side_a/');
+  assert.throws(() => parseProfile(disclosed, publicScope, list));
+  assert.throws(() => parseProfile(disclosed, list, publicScope));
+  assert.throws(() => parseProfile(user, 'profile organization-profiles:read', publicScope));
+});
+
+test('public metadata never confers membership or allows malformed public links', () => {
+  const check = publicProfile => parseProfile({ ...user, organizations: [{ ...issue, publicProfile }] }, publicScope, publicScope);
+  for (const username of ['a', 'ABC', '2abc', 'a/b', 'a.b', 'a'.repeat(25), 'side_a\n']) {
+    assert.throws(() => organizationProfileURL(username));
+    assert.throws(() => check({ ...publication, username }));
+  }
+  for (const types of [[], ['radio', 'radio'], ['unknown'], ['publisher', 0], {}, null])
+    assert.throws(() => check({ ...publication, types }));
+  for (const value of [null, {}, { ...publication, verified: 1 }, { ...publication, role: 'owner' }])
+    assert.throws(() => check(value));
+  const item = check({ ...publication, verified: true }).organizations[0];
+  for (const types of [['artist'], ['creator'], ['artist', 'creator']])
+    assert.deepEqual(check({ ...publication, types }).organizations[0].publicProfile.types, types);
+  assert.equal(item.publicProfile.verified, true);
+  assert.equal(item.role, undefined);
+  assert.equal(item.members, undefined);
+});
+
+test('organization permissions are opt-in and include dependencies', async () => {
+  assert.equal(profileScope(), 'profile');
+  assert.equal(profileScope({ alias: true }), 'profile alias');
+  assert.equal(profileScope({ organizations: 'list' }), list);
+  assert.equal(profileScope({ organizations: 'role' }), role);
+  assert.equal(profileScope({ organizations: 'members' }), roster);
+  const scope = profileScope({ alias: true, organizations: 'members' });
+  assert.equal(scope, 'profile alias organizations:read memberships:read members:read');
+  assert.equal((await begin({ ...client, scope })).url.searchParams.get('scope'), scope);
+  assert.throws(() => profileScope({ organizations: 'unknown' }));
+  assert.throws(() => profileScope({ alias: 'false' }));
+});
+
+test('parses only the selected organization data, with optional grants withheld', () => {
+  const request = profileScope({ alias: true, organizations: 'members' });
+  assert.deepEqual(parseProfile(user, 'profile', request), user);
+  assert.deepEqual(parseProfile({ ...user, alias: 'A' }, 'alias profile', request), { ...user, alias: 'A' });
+  for (const [granted, organizations] of [[list, []], [list, [issue]], [role, [editor]],
+    [roster, [{ ...issue, role: 'member' }]], [roster, account.organizations]]) {
+    const value = { ...user, organizations };
+    assert.deepEqual(parseProfile(value, granted, request), value);
+  }
+  assert.deepEqual(parseProfile({ ...account, email: 'private' }, roster, request), account);
+});
+
+test('rejects invalid grants, extra information and malformed memberships', () => {
+  for (const scopes of ['alias', 'profile profile', 'profile memberships:read', list + ' members:read', 'profile write'])
+    assert.throws(() => parseProfile(user, scopes, roster));
+  assert.throws(() => parseProfile(account, roster, 'profile'));
+  assert.throws(() => parseProfile({ ...user, alias: 'A' }, 'profile', 'profile alias'));
+  assert.throws(() => parseProfile(account, 'profile', roster));
+  assert.throws(() => parseProfile(account, list, roster));
+  assert.throws(() => parseProfile(account, role, roster));
+  for (const organizations of [undefined, null, {}, [null], [editor, editor], [issue],
+    [{ ...editor, role: 'publisher' }], [{ ...editor, id: '' }], [{ ...editor, name: false }],
+    [{ ...editor, role: 'member', members: [] }], [{ ...editor, members: [member, member] }],
+    [{ ...editor, members: [{ id: 'invalid', role: 'publisher' }] }]])
+    assert.throws(() => parseProfile({ ...user, organizations }, roster, roster));
 });

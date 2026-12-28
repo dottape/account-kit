@@ -35,6 +35,18 @@ Keep one `Login` instance in memory across the browser round trip. Open the URI 
 
 The default issuer is `https://auth.dottape.dev`. A profile callback for `https://api.dottape.dev/v1/me` must include that exact `iss`. Use the [registered client ID](https://developers.dottape.dev/apps/) for the desired environment. Form-encode the returned map exactly once and POST it to `/oauth/token` on that issuer. See the [integration notes](../README.md) for the host's responsibilities.
 
+## Read a selected organization
+
+Set the client scope with `DotTapeProfile.scope(organizations = DotTapeProfile.Access.ROLE)`. Use `LIST` for names and IDs or `MEMBERS` for the additional roster permission. Pass the successful profile response and the token response scope to the parser.
+
+```kotlin
+val profile = DotTapeProfile.parse(org.json.JSONObject(body), tokenScope, client.scope)
+```
+
+Handle a missing `profile.organizations` as personal mode. See [selected organizations](../README.md#selected-organizations) for partial grants.
+
+Request `DotTapeProfile.scope(organizations = DotTapeProfile.Access.LIST, publicProfile = true)` only when a person chooses to disclose a public identity across apps. Use `organization.publicProfile?.url` for the link. A public profile is optional and grants no permissions.
+
 ## Offline instrumentation check
 
 Use a dedicated Android library module with namespace `dev.dottape.account`, the default test application ID and the source file above. Copy [AccountCheck.kt](AccountCheck.kt) into `src/androidTest/java/dev/dottape/account/`. Configure the runner in the module's `build.gradle.kts`.
