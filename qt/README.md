@@ -18,4 +18,17 @@ The client ID selects sandbox or production. The profile resource requires the c
 
 The host owns the listener, browser, network requests and token lifecycle. This helper never needs a provider secret.
 
+## Read a selected organization
+
+Use the same requested scope when constructing `DotTape::Login` and parsing the successful profile response. Supply the actual token response scope as `tokenScope`. The profile body is a `QJsonObject`.
+
+```cpp
+const auto scope = DotTape::profileScope(DotTape::OrganizationAccess::Role);
+const auto profile = DotTape::parseProfile(body, tokenScope, scope);
+```
+
+Use `List` for names and IDs or `Members` for the additional roster permission. A missing profile indicates invalid data. A valid profile without `organizations` allows personal mode. See [selected organizations](../README.md#selected-organizations) for partial grants.
+
+Request `DotTape::profileScope(DotTape::OrganizationAccess::List, false, true)` only when a person chooses to disclose a public identity across apps. The final flag opts into the additional public profile scope. A request using `Disabled` with that flag returns an empty string and must be abandoned. When `organization.publicProfile` is present, `organization.publicProfile->url()` gives the link. A public profile grants no permissions.
+
 Run the offline example with `cmake -S . -B build`, `cmake --build build` and `ctest --test-dir build -C Debug`.

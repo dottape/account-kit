@@ -34,6 +34,34 @@ Use an HTTPS callback for the browser. Native clients can also use a reverse-dom
 
 The host app owns the browser, callback registration, transport, token storage, renewal and revocation. Keep credentials and callback URLs out of logs. Native apps should use protected credential storage. No provider keys or client secrets belong in these examples. An account login does not itself grant access to media or authorize publication.
 
+## Selected organizations
+
+The optional profile helpers request read access for registered apps. They default to `profile`. Use the lowest access level your feature needs and add `alias` only to display the signed-in person's chosen name.
+
+| Access | Additional scope at this level | Profile fields |
+| --- | --- | --- |
+| List | `organizations:read` | `organizations` contains only the selected organizations, each with `id` and `name` |
+| Role | `memberships:read` | Each selected organization also includes the signed-in person's `role` |
+| Members | `members:read` | Owners and admins can also receive `members`, with an opaque `id` and `role` for each member |
+
+Each level includes the preceding scopes. Use the actual token response scope and the original request when parsing the response to `GET https://api.dottape.dev/v1/me`. A person may grant fewer scopes. An omitted `organizations` field means access was withheld. An empty list means no organization is currently available to the app. A missing roster gives no information about the number of members.
+
+Treat IDs as opaque and specific to the app and environment. A member ID also belongs to one organization. Never join accounts across apps by name or alias. Roles are `owner`, `admin` and `member`. Apps define their own content permissions. Check current membership on the server before authorizing a protected action. Manage invitations and roles in the .tape account.
+
+### Public organization profiles
+
+Request `organization-profiles:read` separately to show a public handle or link to a public page. This opt-in scope requires `organizations:read` and works independently of role and roster access. The helpers append it last. Each selected organization can still omit `publicProfile` when the organization has no public profile or the person withholds the additional consent.
+
+A public username voluntarily discloses an identity that can be recognized across apps. Neither the username nor the verification badge grants permissions. Use the opaque ID for app-local records. Build links only from a validated username, e.g. `https://dottape.dev/@side_a/`.
+
+The optional `publicProfile` object accepts exactly these fields.
+
+| Field | Accepted values |
+| --- | --- |
+| `username` | 3–24 lowercase ASCII letters, digits or underscores, starting with a letter |
+| `types` | One or more distinct values from `publisher`, `label`, `band`, `radio`, `collective`, `record_store`, `festival`, `recording_studio`, `artist`, `creator`, `developer`, `other` |
+| `verified` | A Boolean indicating whether the public profile carries a verification badge |
+
 ## License
 
 [Apache License 2.0](LICENSE).

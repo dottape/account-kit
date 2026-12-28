@@ -23,4 +23,16 @@ Replace the example identifiers with [your registered values](https://developers
 
 Send the resulting request exactly once in an ephemeral HTTPS session with redirects disabled. Discard the attempt after completion, cancellation or failure. The app must check the token response, expiry and granted scopes, store credentials in the system keychain and handle revocation. Never log the callback, verifier or token request. No client secret belongs in a native app.
 
-Run `swift test` to exercise PKCE request construction and callback validation offline.
+## Read a selected organization
+
+Pass `DotTapeProfile.scopes(organizations: .role)` to the login initializer. Use `.list` for names and IDs or `.members` for the additional roster permission. Pass the successful profile response body and the token response scope to the initializer.
+
+```swift
+let profile = try DotTapeProfile(data: body, grantedScope: tokenScope, requestedScopes: attempt.scopes)
+```
+
+Handle a missing `profile.organizations` as personal mode. See [selected organizations](../README.md#selected-organizations) for partial grants.
+
+Request `DotTapeProfile.scopes(organizations: .list, publicProfile: true)` only when a person chooses to disclose a public identity across apps. Use `organization.publicProfile?.url` for the link. A public profile is optional and grants no permissions.
+
+Run `swift test` to exercise PKCE, callback validation and profile decoding offline.

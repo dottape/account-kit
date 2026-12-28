@@ -32,5 +32,57 @@ int main() {
     const QUrlQuery token(QString::fromLatin1(*body));
     if (token.queryItemValue("resource", QUrl::FullyDecoded) != profile
         || token.queryItemValue("redirect_uri", QUrl::FullyDecoded) != appCallback) return 8;
+
+    const auto scopes = DotTape::profileScope(DotTape::OrganizationAccess::Members);
+    if (DotTape::profileScope() != "profile"
+        || scopes != "profile organizations:read memberships:read members:read") return 9;
+    QJsonObject account{{"subject", "reader"}};
+    const auto partial = DotTape::parseProfile(account, "profile", scopes);
+    if (!partial || partial->organizations) return 10;
+    account.insert("organizations", QJsonArray{});
+    const auto empty = DotTape::parseProfile(account, "profile organizations:read", scopes);
+    if (!empty || !empty->organizations || !empty->organizations->isEmpty()) return 11;
+    const QJsonObject member{{"id", "local"}, {"role", "member"}};
+    QJsonObject org{{"id", "one"}, {"name", "Fanzine"}, {"role", "admin"}, {"members", QJsonArray{member}}};
+    account.insert("organizations", QJsonArray{org});
+    const auto parsed = DotTape::parseProfile(account, scopes, scopes);
+    if (!parsed || !parsed->organizations || parsed->organizations->size() != 1) return 12;
+    const auto &roster = parsed->organizations->first().members;
+    if (!roster || roster->size() != 1 || roster->first().role != DotTape::OrganizationRole::Member) return 13;
+    if (DotTape::parseProfile(account, scopes, "profile")
+        || DotTape::parseProfile(account, "profile organizations:read memberships:read", scopes)
+        || DotTape::parseProfile(account, "profile members:read", scopes)) return 14;
+    account.insert("organizations", QJsonArray{org, org});
+    if (DotTape::parseProfile(account, scopes, scopes)) return 15;
+    org.insert("role", "member");
+    account.insert("organizations", QJsonArray{org});
+    if (DotTape::parseProfile(account, scopes, scopes)) return 16;
+    const auto listed = DotTape::profileScope(DotTape::OrganizationAccess::List, false, true);
+    if (listed != "profile organizations:read organization-profiles:read"
+        || !DotTape::profileScope(DotTape::OrganizationAccess::Disabled, false, true).isEmpty()
+        || DotTape::profileScope(DotTape::OrganizationAccess::Members, false, true) != scopes + " organization-profiles:read")
+        return 17;
+    QJsonObject publication{{"username", "side_a"}, {"types", QJsonArray{"artist", "creator"}}, {"verified", false}};
+    QJsonObject issue{{"id", "one"}, {"name", "Fanzine"}};
+    account.insert("organizations", QJsonArray{issue});
+    if (!DotTape::parseProfile(account, listed, listed)) return 18;
+    issue.insert("publicProfile", publication);
+    account.insert("organizations", QJsonArray{issue});
+    const auto disclosed = DotTape::parseProfile(account, listed, listed);
+    if (!disclosed || !disclosed->organizations || disclosed->organizations->size() != 1) return 19;
+    const auto &info = disclosed->organizations->first().publicProfile;
+    if (!info || info->url().toString() != "https://dottape.dev/@side_a/" || info->verified
+        || disclosed->organizations->first().role || DotTape::parseProfile(account, "profile organizations:read", listed)
+        || DotTape::parseProfile(account, "profile organization-profiles:read", listed)) return 20;
+    auto invalid = [&](const QString &field, const QJsonValue &value) {
+        auto bad = publication;
+        bad.insert(field, value);
+        issue.insert("publicProfile", bad);
+        account.insert("organizations", QJsonArray{issue});
+        return !DotTape::parseProfile(account, listed, listed);
+    };
+    if (!invalid("username", "bad/link") || !invalid("username", "side_a\n") || !invalid("types", QJsonArray{})
+        || !invalid("types", QJsonArray{"band", "band"}) || !invalid("types", QJsonArray{"unsupported"})
+        || !invalid("verified", 1) || !invalid("role", "owner") || invalid("types", QJsonArray{"artist"})) return 21;
     return 0;
 }
