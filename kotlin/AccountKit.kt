@@ -83,7 +83,7 @@ class DotTapeProfile private constructor(
         val types: List<String>,
         val verified: Boolean,
     ) {
-        val url: String get() = "https://dottape.dev/@$username/"
+        val url: String get() = publicProfileUrl(username)
     }
 
     class Organization @JvmOverloads constructor(
@@ -92,6 +92,16 @@ class DotTapeProfile private constructor(
     )
 
     companion object {
+        // Open in the system browser without a token or subject.
+        const val PROFILE_LINKS_URL = "https://account.dottape.dev/links"
+        const val ORGANIZATIONS_URL = "https://account.dottape.dev/organizations"
+
+        /** Pass only a deliberately shared public handle, never an alias or account ID. */
+        fun publicProfileUrl(username: String): String {
+            require(usernamePattern.matches(username))
+            return "https://dottape.dev/@$username/"
+        }
+
         private val permissions = listOf("organizations:read", "memberships:read", "members:read")
         private val usernamePattern = Regex("[a-z][a-z0-9_]{2,23}")
         private val organizationTypes = setOf("publisher", "label", "band", "radio", "collective", "record_store",

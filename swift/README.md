@@ -35,4 +35,14 @@ Handle a missing `profile.organizations` as personal mode. See [selected organiz
 
 Request `DotTapeProfile.scopes(organizations: .list, publicProfile: true)` only when a person chooses to disclose a public identity across apps. Use `organization.publicProfile?.url` for the link. A public profile is optional and grants no permissions.
 
-Run `swift test` to exercise PKCE, callback validation and profile decoding offline.
+## Open profile links
+
+Pass these URLs to the system browser on request. Supply only a published handle shared by the person or organization. Invalid handles return `nil`.
+
+```swift
+let editLinks = DotTapeProfile.profileLinksURL
+let manageOrganizations = DotTapeProfile.organizationsURL
+let sharedPage = DotTapeProfile.publicProfileURL(username: "side_a")
+```
+
+Run `swift test` to exercise PKCE, callback validation, profile decoding and browser destinations offline.

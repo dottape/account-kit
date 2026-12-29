@@ -31,4 +31,14 @@ Use `List` for names and IDs or `Members` for the additional roster permission. 
 
 Request `DotTape::profileScope(DotTape::OrganizationAccess::List, false, true)` only when a person chooses to disclose a public identity across apps. The final flag opts into the additional public profile scope. A request using `Disabled` with that flag returns an empty string and must be abandoned. When `organization.publicProfile` is present, `organization.publicProfile->url()` gives the link. A public profile grants no permissions.
 
+## Open profile links
+
+Open the selected URL in the system browser. Use only a published handle shared by the person or organization. Invalid handles return an empty `QUrl`.
+
+```cpp
+const auto editLinks = DotTape::profileLinksUrl();
+const auto manageOrganizations = DotTape::organizationsUrl();
+const auto sharedPage = DotTape::publicProfileUrl("side_a");
+```
+
 Run the offline example with `cmake -S . -B build`, `cmake --build build` and `ctest --test-dir build -C Debug`.

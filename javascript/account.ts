@@ -149,17 +149,23 @@ function role(value: unknown): OrganizationRole {
   return value;
 }
 
-/** A public link can identify an organization across apps. It grants no permissions. */
-export function organizationProfileURL(username: string): string {
+/** Browser destinations for the signed-in person. Never append a token or subject. */
+export const profileLinksURL = "https://account.dottape.dev/links";
+export const organizationsURL = "https://account.dottape.dev/organizations";
+
+/** Use only a deliberately shared public handle, never an alias or account ID. */
+export function publicProfileURL(username: string): string {
   if (typeof username !== "string" || !/^[a-z][a-z0-9_]{2,23}$/.test(username))
-    throw new TypeError("Invalid organization username");
+    throw new TypeError("Invalid public username");
   return "https://dottape.dev/@" + username + "/";
 }
+
+export { publicProfileURL as organizationProfileURL };
 
 function publicOrganizationProfile(value: unknown): PublicOrganizationProfile {
   const input = record(value);
   const username = field(input.username);
-  organizationProfileURL(username);
+  publicProfileURL(username);
   if (Object.keys(input).length !== 3 || !["username", "types", "verified"].every(key => Object.hasOwn(input, key)) ||
       typeof input.verified !== "boolean" || !Array.isArray(input.types) || !input.types.length ||
       new Set(input.types).size !== input.types.length ||

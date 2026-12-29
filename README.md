@@ -34,6 +34,12 @@ Use an HTTPS callback for the browser. Native clients can also use a reverse-dom
 
 The host app owns the browser, callback registration, transport, token storage, renewal and revocation. Keep credentials and callback URLs out of logs. Native apps should use protected credential storage. No provider keys or client secrets belong in these examples. An account login does not itself grant access to media or authorize publication.
 
+## Websites, social pages and streaming profiles
+
+Open [profile links](https://account.dottape.dev/links) in the system browser to manage your website, social pages and streaming profiles or choose links for an organization you own. Examples include Facebook Pages, Instagram, X, Spotify and Apple Music. Each person chooses what to make public. Use [organizations](https://account.dottape.dev/organizations) to manage membership and organization profiles. Send no token, subject, email address or redirect parameters to either destination.
+
+The public page for an explicitly shared handle is `https://dottape.dev/@username/`. A valid handle alone does not establish that a page is published. Never guess one from a display name or stable ID. A public page links to external services without giving the app access to their accounts. These browser destinations need no additional OAuth scopes and do not add fields to `/v1/me`.
+
 ## Selected organizations
 
 The optional profile helpers request read access for registered apps. They default to `profile`. Use the lowest access level your feature needs and add `alias` only to display the signed-in person's chosen name.

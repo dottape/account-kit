@@ -11,6 +11,15 @@ private func profile(_ body: String, _ scope: String) throws -> DotTapeProfile {
     try DotTapeProfile(data: Data(body.utf8), grantedScope: scope, requestedScopes: request)
 }
 
+@Test func browserProfileDestinations() {
+    #expect(DotTapeProfile.profileLinksURL.absoluteString == "https://account.dottape.dev/links")
+    #expect(DotTapeProfile.organizationsURL.absoluteString == "https://account.dottape.dev/organizations")
+    #expect(DotTapeProfile.publicProfileURL(username: "rob")?.absoluteString == "https://dottape.dev/@rob/")
+    for bad in ["@rob", "UPPER", "ab", "bad/link", "rob?private=1", "rob\n"] {
+        #expect(DotTapeProfile.publicProfileURL(username: bad) == nil)
+    }
+}
+
 @Test func partialOrganizationConsent() throws {
     #expect(DotTapeProfile.scopes() == ["profile"])
     #expect(request == ["profile", "alias", "organizations:read", "memberships:read", "members:read"])

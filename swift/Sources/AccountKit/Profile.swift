@@ -3,6 +3,16 @@ import Foundation
 
 /// Data granted to a registered app at /v1/me. IDs are opaque and local to the app.
 public struct DotTapeProfile: Sendable {
+    /// Open these destinations in the system browser without a token or subject.
+    public static let profileLinksURL = URL(string: "https://account.dottape.dev/links")!
+    public static let organizationsURL = URL(string: "https://account.dottape.dev/organizations")!
+
+    /// Pass only a deliberately shared public handle, never an alias or account ID.
+    public static func publicProfileURL(username: String) -> URL? {
+        guard username.wholeMatch(of: /[a-z][a-z0-9_]{2,23}/) != nil else { return nil }
+        return URL(string: "https://dottape.dev/@\(username)/")
+    }
+
     public enum Access: Int, Sendable { case list = 1, role, members }
     public enum Role: String, Decodable, Sendable { case owner, admin, member }
     public enum Failure: Error { case invalidPermissions, invalidProfile }
@@ -15,7 +25,7 @@ public struct DotTapeProfile: Sendable {
         public let username: String
         public let types: [OrganizationType]
         public let verified: Bool
-        public var url: URL? { URL(string: "https://dottape.dev/@\(username)/") }
+        public var url: URL? { DotTapeProfile.publicProfileURL(username: username) }
 
         // Keep unknown keys visible so a malformed identity disclosure is rejected.
         private struct Key: CodingKey {
@@ -31,7 +41,7 @@ public struct DotTapeProfile: Sendable {
             username = try fields.decode(String.self, forKey: Key(stringValue: "username"))
             types = try fields.decode([OrganizationType].self, forKey: Key(stringValue: "types"))
             verified = try fields.decode(Bool.self, forKey: Key(stringValue: "verified"))
-            guard username.wholeMatch(of: /[a-z][a-z0-9_]{2,23}/) != nil,
+            guard DotTapeProfile.publicProfileURL(username: username) != nil,
                   !types.isEmpty, Set(types).count == types.count else { throw Failure.invalidProfile }
         }
     }

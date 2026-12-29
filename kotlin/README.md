@@ -47,6 +47,16 @@ Handle a missing `profile.organizations` as personal mode. See [selected organiz
 
 Request `DotTapeProfile.scope(organizations = DotTapeProfile.Access.LIST, publicProfile = true)` only when a person chooses to disclose a public identity across apps. Use `organization.publicProfile?.url` for the link. A public profile is optional and grants no permissions.
 
+## Open profile links
+
+Open the selected URL in the system browser. Use only a published handle shared by the person or organization. Invalid handles throw `IllegalArgumentException`.
+
+```kotlin
+val editLinks = DotTapeProfile.PROFILE_LINKS_URL
+val manageOrganizations = DotTapeProfile.ORGANIZATIONS_URL
+val sharedPage = DotTapeProfile.publicProfileUrl("side_a")
+```
+
 ## Offline instrumentation check
 
 Use a dedicated Android library module with namespace `dev.dottape.account`, the default test application ID and the source file above. Copy [AccountCheck.kt](AccountCheck.kt) into `src/androidTest/java/dev/dottape/account/`. Configure the runner in the module's `build.gradle.kts`.

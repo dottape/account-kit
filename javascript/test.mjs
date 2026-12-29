@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { begin, finish, tokenBody, profileScope, parseProfile, organizationProfileURL } from './account.ts';
+import { begin, finish, tokenBody, profileScope, parseProfile, organizationProfileURL,
+  profileLinksURL, organizationsURL, publicProfileURL } from './account.ts';
 
 const client = { issuer:'https://auth.example.org', clientId:'example', scope:'profile',
   redirectUri:'https://reader.example.org/return' };
@@ -53,6 +54,14 @@ const account = { ...user, organizations: [{ ...editor, members: [member] }] };
 const publicScope = list + ' organization-profiles:read';
 const publication = { username: 'side_a', types: ['publisher', 'collective'], verified: false };
 const disclosed = { ...user, organizations: [{ ...issue, publicProfile: publication }] };
+
+test('hosted account settings and explicitly shared public handles use separate destinations', () => {
+  assert.equal(profileLinksURL, 'https://account.dottape.dev/links');
+  assert.equal(organizationsURL, 'https://account.dottape.dev/organizations');
+  assert.equal(publicProfileURL('rob'), 'https://dottape.dev/@rob/');
+  assert.equal(publicProfileURL('side_a'), organizationProfileURL('side_a'));
+  assert.throws(() => publicProfileURL('rob?private=1'));
+});
 
 test('public organization profiles are opt-in independently of roles and rosters', async () => {
   assert.equal(profileScope({ organizations: 'list', publicProfile: true }), publicScope);

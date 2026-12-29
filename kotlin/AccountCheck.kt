@@ -95,6 +95,11 @@ class AccountCheck : Instrumentation() {
     }
 
     private fun checkPublicProfile() {
+        check(DotTapeProfile.PROFILE_LINKS_URL == "https://account.dottape.dev/links")
+        check(DotTapeProfile.ORGANIZATIONS_URL == "https://account.dottape.dev/organizations")
+        check(DotTapeProfile.publicProfileUrl("rob") == "https://dottape.dev/@rob/")
+        for (invalid in listOf("@rob", "UPPER", "ab", "bad/link", "rob?private=1", "rob\n"))
+            check(runCatching { DotTapeProfile.publicProfileUrl(invalid) }.isFailure)
         val scope = DotTapeProfile.scope(organizations = DotTapeProfile.Access.LIST, publicProfile = true)
         check(scope == "profile organizations:read organization-profiles:read")
         check(DotTapeProfile.scope(organizations = DotTapeProfile.Access.MEMBERS, publicProfile = true) ==

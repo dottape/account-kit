@@ -15,6 +15,17 @@
 
 namespace DotTape {
 
+// Open these settings in the system browser without a token or subject.
+inline QUrl profileLinksUrl() { return QUrl("https://account.dottape.dev/links"); }
+inline QUrl organizationsUrl() { return QUrl("https://account.dottape.dev/organizations"); }
+
+// Use only a deliberately shared public handle, never an alias or account ID.
+inline QUrl publicProfileUrl(const QString &username) {
+    static const QRegularExpression valid(R"(\A[a-z][a-z0-9_]{2,23}\z)");
+    if (!valid.match(username).hasMatch()) return {};
+    return QUrl("https://dottape.dev/@" + username + "/");
+}
+
 enum class OrganizationAccess { Disabled, List, Role, Members };
 enum class OrganizationRole { Owner, Admin, Member };
 struct Member {
@@ -26,11 +37,7 @@ struct PublicOrganizationProfile {
     QStringList types;
     bool verified;
 
-    QUrl url() const {
-        static const QRegularExpression valid(R"(\A[a-z][a-z0-9_]{2,23}\z)");
-        if (!valid.match(username).hasMatch()) return {};
-        return QUrl("https://dottape.dev/@" + username + "/");
-    }
+    QUrl url() const { return publicProfileUrl(username); }
 };
 struct Organization {
     QString id, name;

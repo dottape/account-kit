@@ -84,5 +84,10 @@ int main() {
     if (!invalid("username", "bad/link") || !invalid("username", "side_a\n") || !invalid("types", QJsonArray{})
         || !invalid("types", QJsonArray{"band", "band"}) || !invalid("types", QJsonArray{"unsupported"})
         || !invalid("verified", 1) || !invalid("role", "owner") || invalid("types", QJsonArray{"artist"})) return 21;
+    if (DotTape::profileLinksUrl().toString() != "https://account.dottape.dev/links"
+        || DotTape::organizationsUrl().toString() != "https://account.dottape.dev/organizations"
+        || DotTape::publicProfileUrl("rob").toString() != "https://dottape.dev/@rob/") return 22;
+    for (const auto &bad : {"@rob", "UPPER", "ab", "bad/link", "rob?private=1", "rob\n"})
+        if (!DotTape::publicProfileUrl(bad).isEmpty()) return 23;
     return 0;
 }

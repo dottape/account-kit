@@ -69,6 +69,21 @@ Use the verified token from that request. The parser throws if the granted scope
 
 For a voluntary public identity disclosure, request `profileScope({ organizations: 'list', publicProfile: true })`. The extra `organization-profiles:read` scope works with any organization access level and defaults to off. If `org.publicProfile` is present, use the exported `organizationProfileURL(org.publicProfile.username)` to build its link. A public handle is recognizable across apps. Neither it nor `verified` authorizes an action.
 
+## Open profile links
+
+Use the account pages for settings. Only show a public page when its owner has shared a published username.
+
+```ts
+import { profileLinksURL, organizationsURL, publicProfileURL } from '@dottape/account-kit';
+
+// Each action runs on a separate user gesture.
+const editLinks = () => location.assign(profileLinksURL);
+const manageOrganizations = () => location.assign(organizationsURL);
+const viewProfile = (username: string) => location.assign(publicProfileURL(username));
+```
+
+`publicProfileURL` validates the handle and throws on invalid input. The existing `organizationProfileURL` export is an alias. Keep aliases, account IDs and credentials out of these links.
+
 ## Build and test from source
 
 In the repository's `javascript/` directory, run `npm test` with Node.js 24. The offline test constructs a synthetic callback and checks request fields, PKCE, rejection cases and cancellation. Node.js 24 can also import the original `account.ts` directly.
